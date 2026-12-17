@@ -1,6 +1,7 @@
 {
   pkgs,
   mkHermesAgent,
+  mkPlugin,
   mkPlugins,
   nixpkgs,
   nixosModule,
@@ -35,12 +36,11 @@ let
     '';
 
   evalNixos =
-    moduleConfig:
+    modules:
     (nixpkgs.lib.nixosSystem {
       inherit (pkgs.stdenv.hostPlatform) system;
       modules = [
         nixosModule
-        moduleConfig
         {
           system.stateVersion = "25.05";
           fileSystems."/" = {
@@ -49,7 +49,8 @@ let
           };
           boot.loader.grub.enable = false;
         }
-      ];
+      ]
+      ++ modules;
     }).config;
 in
 {
@@ -113,6 +114,9 @@ in
   '';
 
   mobile-plugin-from-store = check "mobile-plugin-from-store" ''
+    test ! -e ${mobilePlugin}/tests
+    test ! -e ${mobilePlugin}/pytest.ini
+    test -f ${mobilePlugin}/plugin.yaml
     export HERMES_HOME=$HOME/.hermes
     mkdir -p "$HERMES_HOME/plugins"
     ln -s ${mobilePlugin} "$HERMES_HOME/plugins/nix-managed-${lib.getName mobilePlugin}"
@@ -180,6 +184,7 @@ in
     pkgs.runCommand "hermes-lint"
       {
         nativeBuildInputs = [
+          pkgs.deadnix
           pkgs.nixfmt
           pkgs.statix
         ];
@@ -192,6 +197,7 @@ in
         cd "$src"
         find . -name '*.nix' -print0 | xargs -0 nixfmt --check
         statix check .
+        deadnix --fail .
         touch "$out"
       '';
 
@@ -220,40 +226,65 @@ in
 // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
   nixos-module =
     let
-      withMobile = evalNixos {
-        services.hermes-agent = {
-          enable = true;
-          mobilePlugin.enable = true;
-          settings.model.default = "anthropic/claude-sonnet-4.6";
-        };
+      customPlugin = mkPlugin {
+        inherit pkgs;
+        src = ./tests/fixtures/store-provider;
+        pythonPackages = ps: [ ps.packaging ];
       };
-      withExtraEnabled = evalNixos {
-        services.hermes-agent = {
-          enable = true;
-          mobilePlugin.enable = true;
-          settings.plugins.enabled = [
-            "hermes-mobile-app-connector"
-            "custom-plugin"
-          ];
-        };
-      };
-      withMissingInOverride = evalNixos {
-        services.hermes-agent = {
-          enable = true;
-          mobilePlugin.enable = true;
-          settings.plugins.enabled = [ "custom-plugin" ];
-        };
-      };
+      withMobileAlias = evalNixos [
+        {
+          services.hermes-agent = {
+            enable = true;
+            mobilePlugin.enable = true;
+            settings.model.default = "anthropic/claude-sonnet-4.6";
+          };
+        }
+      ];
+      withComposedPlugins = evalNixos [
+        {
+          services.hermes-agent = {
+            enable = true;
+            plugins.hermes-mobile-app-connector.enable = true;
+          };
+        }
+        {
+          services.hermes-agent.plugins.store-provider = {
+            enable = true;
+            package = customPlugin;
+          };
+        }
+        {
+          services.hermes-agent.plugins.chronos.enable = true;
+        }
+      ];
+      withMissingInOverride = evalNixos [
+        {
+          services.hermes-agent = {
+            enable = true;
+            plugins.hermes-mobile-app-connector.enable = true;
+            settings.plugins.enabled = [ "custom-plugin" ];
+          };
+        }
+      ];
       failedAssertions = cfg: map (a: a.message) (builtins.filter (a: !a.assertion) cfg.assertions);
     in
-    assert failedAssertions withMobile == [ ];
+    assert customPlugin.pname == "store-provider";
+    assert customPlugin.hermesPluginName == "store-provider";
+    assert failedAssertions withMobileAlias == [ ];
     assert builtins.elem "hermes-mobile-app-connector"
-      withMobile.services.hermes-agent.settings.plugins.enabled;
-    assert withMobile.services.hermes-agent.settings.model.default == "anthropic/claude-sonnet-4.6";
-    assert builtins.elem mobilePlugin withMobile.services.hermes-agent.extraPlugins;
-    assert failedAssertions withExtraEnabled == [ ];
-    assert builtins.elem "custom-plugin"
-      withExtraEnabled.services.hermes-agent.settings.plugins.enabled;
+      withMobileAlias.services.hermes-agent.settings.plugins.enabled;
+    assert
+      withMobileAlias.services.hermes-agent.settings.model.default == "anthropic/claude-sonnet-4.6";
+    assert builtins.elem mobilePlugin withMobileAlias.services.hermes-agent.extraPlugins;
+    assert failedAssertions withComposedPlugins == [ ];
+    assert builtins.elem mobilePlugin withComposedPlugins.services.hermes-agent.extraPlugins;
+    assert builtins.elem customPlugin withComposedPlugins.services.hermes-agent.extraPlugins;
+    assert builtins.elem "hermes-mobile-app-connector"
+      withComposedPlugins.services.hermes-agent.settings.plugins.enabled;
+    assert builtins.elem "store-provider"
+      withComposedPlugins.services.hermes-agent.settings.plugins.enabled;
+    assert builtins.elem "chronos" withComposedPlugins.services.hermes-agent.settings.plugins.enabled;
+    assert builtins.length withComposedPlugins.services.hermes-agent.extraPythonPackages == 1;
     assert failedAssertions withMissingInOverride != [ ];
     check "nixos-module" ''
       echo "nixos module assertions verified"

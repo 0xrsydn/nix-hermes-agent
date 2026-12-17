@@ -35,7 +35,7 @@ run the dependency set upstream tested.
         {
           services.hermes-agent = {
             enable = true;
-            mobilePlugin.enable = true; # optional: official Hermes Mobile connector
+            plugins.hermes-mobile-app-connector.enable = true;
             settings.model.default = "anthropic/claude-sonnet-4.6";
             environmentFiles = [ "/run/secrets/hermes-env" ];
           };
@@ -46,28 +46,52 @@ run the dependency set upstream tested.
 }
 ```
 
-`nixosModules.default` is upstream's module with this package as the default
-`services.hermes-agent.package` and an optional `services.hermes-agent.mobilePlugin`
-toggle for the official Hermes Mobile connector. Every upstream option works
-unchanged; see upstream's `nix/moduleCommon.nix` and `nix/nixosModules.nix`.
+`nixosModules.default` (and `homeManagerModules.default`) wrap upstream's modules
+with this package as the default `services.hermes-agent.package` and a composable
+`services.hermes-agent.plugins` layer. Every upstream option works unchanged; see
+upstream's `nix/moduleCommon.nix`, `nix/nixosModules.nix` and
+`nix/homeManagerModules.nix`.
 
-## Hermes Mobile plugin
+## Composable plugins (NixOS & Home Manager)
 
-Upstream's official `hermes-mobile-app-connector` plugin (push notifications and
-paired device tools) is packaged as `packages.<system>.hermes-mobile-app-connector`,
-pinned to the exact commit upstream's catalog ships. Its only Python dependency
-(`cryptography`) is already in Hermes core.
-
-Enable it declaratively on NixOS with:
+Hermes plugins are opt-in (`plugins.enabled`), and upstream's `settings` merges
+with `lib.recursiveUpdate` (which replaces lists across modules). To compose
+plugins cleanly across multiple NixOS or Home Manager modules, declare them under
+`services.hermes-agent.plugins`:
 
 ```nix
-services.hermes-agent.mobilePlugin.enable = true;
+services.hermes-agent.plugins = {
+  # Built-in official Hermes Mobile connector (pinned to upstream's catalog rev)
+  hermes-mobile-app-connector.enable = true;
+
+  # Any community, local, or subdir directory plugin
+  my-plugin = {
+    enable = true;
+    package = nix-hermes.lib.mkPlugin {
+      inherit pkgs;
+      src = inputs.my-plugin;
+      # subdir = "plugins/my-plugin";          # optional
+      # pythonPackages = ps: [ ps.some-dep ];  # optional
+    };
+  };
+
+  # Or enable an already-bundled opt-in plugin (no extra package needed)
+  chronos.enable = true;
+};
 ```
 
-This adds the store package to `extraPlugins` and enables `"hermes-mobile-app-connector"`
-in `settings.plugins.enabled`. If you also define `settings.plugins.enabled`
-yourself, include `"hermes-mobile-app-connector"` in that list (an assertion
-catches accidental omission).
+Each enabled entry is merged across modules into `extraPlugins`,
+`extraPythonPackages`, and a single deduplicated `settings.plugins.enabled`
+(with an assertion if a manual `settings.plugins.enabled` omits an enabled
+plugin).
+
+- `lib.mkPlugin` packages any directory plugin (`plugin.yaml` + `__init__.py`),
+  reading `name` and `version` from `plugin.yaml` and stripping `tests/` and
+  `__pycache__/`.
+- `lib.mkOfficialPlugin` packages any subdir from `NousResearch/hermes-official-plugins`.
+- `packages.<system>.hermes-mobile-app-connector` exposes the packaged mobile
+  plugin directly, and `services.hermes-agent.mobilePlugin.enable = true` is
+  kept as a shorthand alias for `plugins.hermes-mobile-app-connector.enable`.
 
 ## Choose the integrations
 

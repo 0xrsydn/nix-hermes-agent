@@ -21,13 +21,19 @@
       inherit (nixpkgs) lib;
       release = import ./release.nix;
       mkHermesAgent = import ./package.nix { inherit lib hermes-agent release; };
-      mkPlugins = import ./plugins.nix { inherit lib hermes-official-plugins; };
+      pluginLib = import ./plugins.nix { inherit lib hermes-official-plugins; };
+      inherit (pluginLib) mkPlugin mkOfficialPlugin mkPlugins;
       systems = builtins.attrNames hermes-agent.packages;
       forAllSystems = f: lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
     in
     {
       lib = {
-        inherit mkHermesAgent mkPlugins;
+        inherit
+          mkHermesAgent
+          mkPlugin
+          mkOfficialPlugin
+          mkPlugins
+          ;
       };
 
       packages = forAllSystems (
@@ -44,9 +50,16 @@
       );
 
       nixosModules.default = import ./module.nix {
-        inherit hermes-agent mkHermesAgent mkPlugins;
+        upstreamModule = hermes-agent.nixosModules.default;
+        inherit mkHermesAgent mkPlugins;
       };
       nixosModules.hermes-agent = self.nixosModules.default;
+
+      homeManagerModules.default = import ./module.nix {
+        upstreamModule = hermes-agent.homeManagerModules.default;
+        inherit mkHermesAgent mkPlugins;
+      };
+      homeManagerModules.hermes-agent = self.homeManagerModules.default;
 
       checks = forAllSystems (
         pkgs:
@@ -55,6 +68,7 @@
             pkgs
             release
             mkHermesAgent
+            mkPlugin
             mkPlugins
             nixpkgs
             ;
