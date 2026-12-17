@@ -1,8 +1,13 @@
 {
   pkgs,
   mkHermesAgent,
+  mkPlugins,
+  nixpkgs,
+  nixosModule,
   release,
+  upstreamSrc,
   upstreamRev,
+  officialPluginsRev,
   src,
 }:
 let
@@ -10,6 +15,8 @@ let
 
   hermes = mkHermesAgent { inherit pkgs; };
   extended = hermes.override { extraDependencyGroups = [ "exa" ]; };
+  plugins = mkPlugins { inherit pkgs; };
+  mobilePlugin = plugins.hermes-mobile-app-connector;
   unpatchedVenv =
     (mkHermesAgent {
       inherit pkgs;
@@ -26,11 +33,46 @@ let
       ${script}
       touch "$out"
     '';
+
+  evalNixos =
+    moduleConfig:
+    (nixpkgs.lib.nixosSystem {
+      inherit (pkgs.stdenv.hostPlatform) system;
+      modules = [
+        nixosModule
+        moduleConfig
+        {
+          system.stateVersion = "25.05";
+          fileSystems."/" = {
+            device = "nodev";
+            fsType = "ext4";
+          };
+          boot.loader.grub.enable = false;
+        }
+      ];
+    }).config;
 in
 {
   release-pin = check "release-pin" ''
     if [ ${lib.escapeShellArg upstreamRev} != ${lib.escapeShellArg release.rev} ]; then
       echo "flake.lock pins hermes-agent at ${upstreamRev}, release.nix says ${release.rev}" >&2
+      exit 1
+    fi
+  '';
+
+  mobile-plugin-pin = check "mobile-plugin-pin" ''
+    catalog=${upstreamSrc}/plugin-catalog/hermes-mobile-app-connector.yaml
+    if [ ! -f "$catalog" ]; then
+      echo "missing upstream catalog file: $catalog" >&2
+      exit 1
+    fi
+    catalog_sha=$(sed -nE 's/^sha:[[:space:]]*([0-9a-f]{40})[[:space:]]*$/\1/p' "$catalog" | head -n1)
+    if [ -z "$catalog_sha" ]; then
+      echo "could not parse sha from $catalog" >&2
+      exit 1
+    fi
+    if [ ${lib.escapeShellArg officialPluginsRev} != "$catalog_sha" ]; then
+      echo "flake.lock pins hermes-official-plugins at ${officialPluginsRev}, upstream catalog pins $catalog_sha" >&2
       exit 1
     fi
   '';
@@ -68,6 +110,36 @@ in
     from hermes_cli.auth import resolve_provider
     assert resolve_provider("store-provider") == "store-provider", "a store-path provider plugin did not register"
     '
+  '';
+
+  mobile-plugin-from-store = check "mobile-plugin-from-store" ''
+    export HERMES_HOME=$HOME/.hermes
+    mkdir -p "$HERMES_HOME/plugins"
+    ln -s ${mobilePlugin} "$HERMES_HOME/plugins/nix-managed-${lib.getName mobilePlugin}"
+    cat > "$HERMES_HOME/config.yaml" <<'YAML'
+    plugins:
+      enabled:
+        - hermes-mobile-app-connector
+    YAML
+    ${python hermes} -c '
+    import json, sys
+    from pathlib import Path
+    from hermes_cli.plugins import PluginManager
+    from pm.nix_admission import NixPackage
+
+    stamp = json.loads((Path(sys.argv[1]) / "share/hermes-agent/install-stamp.json").read_text())
+    plugin_dir = Path(sys.argv[2])
+    missing = NixPackage(tuple(stamp["pythonPath"])).missing(members=[plugin_dir])
+    assert not missing, f"mobile plugin has unmet deps in Nix package: {missing}"
+
+    pm = PluginManager()
+    pm.discover_and_load()
+    matches = [p for p in pm._plugins.values() if p.manifest.name == "hermes-mobile-app-connector"]
+    assert len(matches) == 1, f"expected 1 mobile plugin entry, got {matches}"
+    loaded = matches[0]
+    assert loaded.enabled, f"mobile plugin did not enable: error={loaded.error}"
+    assert loaded.error is None, f"mobile plugin failed to load: {loaded.error}"
+    ' ${hermes} ${mobilePlugin}
   '';
 
   patched-code-loads = check "patched-code-loads" ''
@@ -144,4 +216,46 @@ in
         bash tests/update-common.sh
         touch "$out"
       '';
+}
+// lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+  nixos-module =
+    let
+      withMobile = evalNixos {
+        services.hermes-agent = {
+          enable = true;
+          mobilePlugin.enable = true;
+          settings.model.default = "anthropic/claude-sonnet-4.6";
+        };
+      };
+      withExtraEnabled = evalNixos {
+        services.hermes-agent = {
+          enable = true;
+          mobilePlugin.enable = true;
+          settings.plugins.enabled = [
+            "hermes-mobile-app-connector"
+            "custom-plugin"
+          ];
+        };
+      };
+      withMissingInOverride = evalNixos {
+        services.hermes-agent = {
+          enable = true;
+          mobilePlugin.enable = true;
+          settings.plugins.enabled = [ "custom-plugin" ];
+        };
+      };
+      failedAssertions = cfg: map (a: a.message) (builtins.filter (a: !a.assertion) cfg.assertions);
+    in
+    assert failedAssertions withMobile == [ ];
+    assert builtins.elem "hermes-mobile-app-connector"
+      withMobile.services.hermes-agent.settings.plugins.enabled;
+    assert withMobile.services.hermes-agent.settings.model.default == "anthropic/claude-sonnet-4.6";
+    assert builtins.elem mobilePlugin withMobile.services.hermes-agent.extraPlugins;
+    assert failedAssertions withExtraEnabled == [ ];
+    assert builtins.elem "custom-plugin"
+      withExtraEnabled.services.hermes-agent.settings.plugins.enabled;
+    assert failedAssertions withMissingInOverride != [ ];
+    check "nixos-module" ''
+      echo "nixos module assertions verified"
+    '';
 }

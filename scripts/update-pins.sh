@@ -85,6 +85,19 @@ locked_rev=$(jq -r '.nodes["hermes-agent"].locked.rev' "$lock_file")
 [[ "$locked_rev" == "$tag_sha" ]] || die "$release_tag locked to $locked_rev, expected $tag_sha"
 
 after_source=$(upstream_source)
+if [[ -n "$after_source" && -f "$after_source/plugin-catalog/hermes-mobile-app-connector.yaml" ]]; then
+  mobile_plugin_sha=$(sed -nE 's/^sha:[[:space:]]*([0-9a-f]{40})[[:space:]]*$/\1/p' \
+    "$after_source/plugin-catalog/hermes-mobile-app-connector.yaml" | head -n1)
+  current_plugins_rev=$(jq -r '.nodes["hermes-official-plugins"].locked.rev // empty' "$lock_file")
+  if [[ -n "$mobile_plugin_sha" && "$mobile_plugin_sha" != "$current_plugins_rev" ]]; then
+    log "Syncing hermes-official-plugins pin to $mobile_plugin_sha"
+    [[ $(grep -c 'github:NousResearch/hermes-official-plugins/' "$flake_file") == 1 ]] || die "unexpected hermes-official-plugins input layout"
+    perl -pi -e "s|github:NousResearch/hermes-official-plugins/[^\"]+|github:NousResearch/hermes-official-plugins/${mobile_plugin_sha}|" "$flake_file"
+    nix flake update hermes-official-plugins --accept-flake-config >>"$build_log" 2>&1 || { tail -40 "$build_log" >&2; die "could not lock hermes-official-plugins at $mobile_plugin_sha"; }
+    locked_plugins_rev=$(jq -r '.nodes["hermes-official-plugins"].locked.rev' "$lock_file")
+    [[ "$locked_plugins_rev" == "$mobile_plugin_sha" ]] || die "hermes-official-plugins locked to $locked_plugins_rev, expected $mobile_plugin_sha"
+  fi
+fi
 build_status=$(
   run_validation "$build_log" nix flake check --keep-going --accept-flake-config
 )

@@ -2,7 +2,11 @@
   description = "Lean Nix package and NixOS module for Hermes Agent, built on upstream's own packaging";
 
   inputs = {
-    hermes-agent.url = "github:NousResearch/hermes-agent/v0.23.3";
+    hermes-agent.url = "github:NousResearch/hermes-agent/v1.0.6";
+    hermes-official-plugins = {
+      url = "github:NousResearch/hermes-official-plugins/b9edfe2e231aa896917703dc7c968cf51a7ac322";
+      flake = false;
+    };
     nixpkgs.follows = "hermes-agent/nixpkgs";
   };
 
@@ -11,35 +15,53 @@
       self,
       nixpkgs,
       hermes-agent,
+      hermes-official-plugins,
     }:
     let
       inherit (nixpkgs) lib;
       release = import ./release.nix;
+      mkHermesAgent = import ./package.nix { inherit lib hermes-agent release; };
+      mkPlugins = import ./plugins.nix { inherit lib hermes-official-plugins; };
       systems = builtins.attrNames hermes-agent.packages;
       forAllSystems = f: lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
     in
     {
-      lib.mkHermesAgent = import ./package.nix { inherit lib hermes-agent release; };
+      lib = {
+        inherit mkHermesAgent mkPlugins;
+      };
 
-      packages = forAllSystems (pkgs: {
-        default = self.lib.mkHermesAgent { inherit pkgs; };
-        hermes-agent = self.packages.${pkgs.stdenv.hostPlatform.system}.default;
-      });
-
-      nixosModules.default =
-        { lib, pkgs, ... }:
+      packages = forAllSystems (
+        pkgs:
+        let
+          default = mkHermesAgent { inherit pkgs; };
+          plugins = mkPlugins { inherit pkgs; };
+        in
         {
-          imports = [ hermes-agent.nixosModules.default ];
-          services.hermes-agent.package = lib.mkDefault (self.lib.mkHermesAgent { inherit pkgs; });
-        };
+          inherit default;
+          hermes-agent = default;
+          inherit (plugins) hermes-mobile-app-connector;
+        }
+      );
+
+      nixosModules.default = import ./module.nix {
+        inherit hermes-agent mkHermesAgent mkPlugins;
+      };
       nixosModules.hermes-agent = self.nixosModules.default;
 
       checks = forAllSystems (
         pkgs:
         import ./checks.nix {
-          inherit pkgs release;
-          inherit (self.lib) mkHermesAgent;
+          inherit
+            pkgs
+            release
+            mkHermesAgent
+            mkPlugins
+            nixpkgs
+            ;
+          nixosModule = self.nixosModules.default;
+          upstreamSrc = hermes-agent;
           upstreamRev = hermes-agent.rev or "";
+          officialPluginsRev = hermes-official-plugins.rev or "";
           src = ./.;
         }
       );

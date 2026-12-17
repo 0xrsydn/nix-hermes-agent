@@ -35,6 +35,7 @@ run the dependency set upstream tested.
         {
           services.hermes-agent = {
             enable = true;
+            mobilePlugin.enable = true; # optional: official Hermes Mobile connector
             settings.model.default = "anthropic/claude-sonnet-4.6";
             environmentFiles = [ "/run/secrets/hermes-env" ];
           };
@@ -46,8 +47,27 @@ run the dependency set upstream tested.
 ```
 
 `nixosModules.default` is upstream's module with this package as the default
-`services.hermes-agent.package`. Every upstream option works unchanged; see
-upstream's `nix/moduleCommon.nix` and `nix/nixosModules.nix`.
+`services.hermes-agent.package` and an optional `services.hermes-agent.mobilePlugin`
+toggle for the official Hermes Mobile connector. Every upstream option works
+unchanged; see upstream's `nix/moduleCommon.nix` and `nix/nixosModules.nix`.
+
+## Hermes Mobile plugin
+
+Upstream's official `hermes-mobile-app-connector` plugin (push notifications and
+paired device tools) is packaged as `packages.<system>.hermes-mobile-app-connector`,
+pinned to the exact commit upstream's catalog ships. Its only Python dependency
+(`cryptography`) is already in Hermes core.
+
+Enable it declaratively on NixOS with:
+
+```nix
+services.hermes-agent.mobilePlugin.enable = true;
+```
+
+This adds the store package to `extraPlugins` and enables `"hermes-mobile-app-connector"`
+in `settings.plugins.enabled`. If you also define `settings.plugins.enabled`
+yourself, include `"hermes-mobile-app-connector"` in that list (an assertion
+catches accidental omission).
 
 ## Choose the integrations
 

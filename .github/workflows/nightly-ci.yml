@@ -20,6 +20,8 @@ jobs:
             --override-input hermes-agent github:NousResearch/hermes-agent \
             .#checks.x86_64-linux.cli \
             .#checks.x86_64-linux.patches-live \
+            .#checks.x86_64-linux.provider-plugin-from-store \
+            .#checks.x86_64-linux.mobile-plugin-from-store \
             .#checks.x86_64-linux.dependency-groups \
             .#checks.x86_64-linux.override-keeps-layer \
             .#checks.x86_64-linux.shared-tools

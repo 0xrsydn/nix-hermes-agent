@@ -1,15 +1,15 @@
 --- a/agent/codex_runtime.py
 +++ b/agent/codex_runtime.py
-@@ -13,7 +13,7 @@
+@@ -13,7 +13,7 @@ import threading
  import time
  from contextlib import suppress
  from types import SimpleNamespace
 -from typing import Any, Callable, Dict, List
 +from typing import Any, Callable, Dict, List, Optional
  
- from agent.stream_single_writer import claim_stream_writer, stream_writer_is_current
- from agent.transports.hermes_tools_mcp_server import HERMES_TOOLS_MCP_SERVER_NAME
-@@ -698,13 +698,21 @@
+ from agent.display import redact_tool_args_for_display
+ from agent.reasoning_summaries import redact_reasoning_fields
+@@ -755,13 +755,21 @@ def _persist_projected_messages(agent, turn, messages: list[dict[str, Any]]) ->
  
  
  def _finish_codex_turn(agent, turn, messages: list[dict[str, Any]], *, original_user_message: Any,
@@ -36,9 +36,9 @@
      # Skill nudge check AFTER iters were incremented (same as chat_completions).
      should_review_skills = (0 < agent._skill_nudge_interval <= agent._iters_since_skill
                              and "skill_manage" in agent.valid_tool_names)
-@@ -771,6 +779,58 @@
+@@ -828,6 +836,61 @@ def run_codex_app_server_turn(agent, *, user_message: str, original_user_message
              _consume_user_interrupt(agent), messages, api_calls=0, completed=False, error=str(exc),
-             final_response=f"Codex app-server turn failed: {exc}. Fall back to default runtime with `/codex-runtime auto`.",
+             final_response=f"Codex app-server turn failed: {exc}. Fall back to default runtime with `/model --runtime auto`.",
          )
 +    codex_turns = []
 +    while True:
@@ -84,7 +84,10 @@
 +        except Exception:
 +            logger.debug("codex kanban stop-loop status emission failed", exc_info=True)
 +        try:
-+            turn = agent._codex_session.run_turn(user_input=kanban_nudge)
++            turn = agent._codex_session.run_turn(
++                user_input=kanban_nudge,
++                model=wire_model, reasoning_effort=_codex_turn_effort(agent, wire_model),
++                service_tier=_codex_turn_service_tier(agent))
 +        except Exception as exc:
 +            logger.exception("codex app-server kanban stop-loop turn failed")
 +            turn.error = str(exc)
@@ -95,7 +98,7 @@
      interrupt = _consume_user_interrupt(agent, turn.interrupted)
      # Wedged client (turn deadline blown, OAuth refresh died, subprocess exited): retire it. Post-tool
      # silence alone no longer retires — it only logs a warning (#112928).
-@@ -780,14 +840,15 @@
+@@ -837,14 +900,15 @@ def run_codex_app_server_turn(agent, *, user_message: str, original_user_message
      reply = _transform_codex_reply(agent, turn, turn_id)
      # The binding is published only once the transcript it belongs to is durable, and never for a
      # retired thread (the next agent would only resume into the same wedge).
@@ -116,8 +119,8 @@
      )
 --- a/agent/kanban_stop.py
 +++ b/agent/kanban_stop.py
-@@ -24,6 +24,13 @@
-     "kanban_block",
+@@ -25,6 +25,14 @@
+     "kanban_schedule",
      "kanban_request_review",
      "kanban_request_changes",
 +    # The codex app-server runtime reaches the board through the internal
@@ -125,6 +128,7 @@
 +    # (``CodexEventProjector._mcp_tool_call_spec``) — not the bare tool name.
 +    "mcp.hermes-tools.kanban_complete",
 +    "mcp.hermes-tools.kanban_block",
++    "mcp.hermes-tools.kanban_schedule",
 +    "mcp.hermes-tools.kanban_request_review",
 +    "mcp.hermes-tools.kanban_request_changes",
  })

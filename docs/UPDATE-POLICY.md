@@ -6,15 +6,20 @@ Automation never pushes an upstream pin directly to `main`.
 
 ## Where the pin lives
 
-- `flake.nix` pins the `hermes-agent` input to a release tag.
+- `flake.nix` pins the `hermes-agent` input to a release tag and pins
+  `hermes-official-plugins` to the commit named in upstream's
+  `plugin-catalog/hermes-mobile-app-connector.yaml`.
 - `release.nix` records that release's version and commit. Upstream's source
   has no version number, so the package stamps this one.
-- The `release-pin` check fails when `flake.lock` and `release.nix` disagree.
+- The `release-pin` check fails when `flake.lock` and `release.nix` disagree,
+  and `mobile-plugin-pin` fails when `hermes-official-plugins` drifts from
+  upstream's catalog pin.
 
 ## Stable candidates
 
 `.github/workflows/update-pins.yml` runs `scripts/update-pins.sh` daily. When
-upstream publishes a newer release, the script bumps the tag, `release.nix` and
+upstream publishes a newer release, the script bumps the tag, `release.nix`,
+the `hermes-official-plugins` pin (when upstream's catalog pin changes), and
 the lock, runs `nix flake check`, and opens or updates the
 `automation/hermes-agent-stable-candidate` PR. Do not put manual commits on that
 branch; the next run may replace it.
