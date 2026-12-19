@@ -18,8 +18,10 @@ CONTRACT_PATHS = (
     "nix/moduleCommon.nix",
     "agent/codex_runtime.py",
     "agent/kanban_stop.py",
+    "agent/model_metadata.py",
     "providers/plugin_reload.py",
     "hermes_cli/config.py",
+    "hermes_cli/models.py",
     "plugin-catalog/hermes-mobile-app-connector.yaml",
 )
 

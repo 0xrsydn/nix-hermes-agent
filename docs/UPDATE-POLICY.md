@@ -66,6 +66,11 @@ as a symlink to the package would load the unpatched code. The
   registers ("Unknown provider"). The patch makes the private copy
   owner-writable. The `provider-plugin-from-store` check reproduces the bug
   through `hermes_cli.main`, as the CLI and gateway load it.
+- `opencode-muse-ember-responses.patch`: OpenCode Go/Zen serve `muse-ember-*`
+  and `muse-wonder-*` exclusively via `/v1/responses` (1M context), but upstream
+  `v1.0.7` only routes `muse-spark` there and only has `muse-spark` in its
+  static 1M context-length map. The patch adds `muse-ember` and `muse-wonder` to
+  both tables so they route over `codex_responses` with a 1M context window.
 
 ## Manual validation
 

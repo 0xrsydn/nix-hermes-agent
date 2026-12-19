@@ -12,6 +12,7 @@
   patches ? [
     ./patches/codex-kanban-stop-guard.patch
     ./patches/provider-plugin-snapshot-writable.patch
+    ./patches/opencode-muse-ember-responses.patch
   ],
 }:
 let

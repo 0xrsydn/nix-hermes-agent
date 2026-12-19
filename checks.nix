@@ -149,13 +149,17 @@ in
   patched-code-loads = check "patched-code-loads" ''
     ${python hermes} -c '
     import os, sys
-    import hermes_cli.main, agent.codex_runtime, providers.plugin_reload
+    import hermes_cli.main, hermes_cli.models, agent.codex_runtime, agent.model_metadata, providers.plugin_reload
     venv = os.path.realpath(sys.argv[1])
-    for module in (hermes_cli.main, agent.codex_runtime, providers.plugin_reload):
+    for module in (hermes_cli.main, hermes_cli.models, agent.codex_runtime, agent.model_metadata, providers.plugin_reload):
         path = os.path.realpath(module.__file__)
         assert path.startswith(venv + "/"), f"{module.__name__} loads from {path}, outside the patched venv"
     escaped = [p for p in sys.path if os.path.isdir(os.path.join(p, "hermes_cli")) and not os.path.realpath(p).startswith(venv + "/")]
     assert not escaped, f"sys.path reaches unpatched Hermes code: {escaped}"
+    assert hermes_cli.models.opencode_model_api_mode("opencode-go", "muse-ember-1.1") == "codex_responses"
+    assert hermes_cli.models.opencode_model_api_mode("opencode-zen", "muse-ember-1.1") == "codex_responses"
+    assert hermes_cli.models.opencode_model_api_mode("opencode-zen", "muse-wonder-1.0") == "codex_responses"
+    assert agent.model_metadata.get_model_context_length("muse-ember-1.1") == 1_048_576
     ' ${hermes.passthru.hermesVenv}
   '';
 

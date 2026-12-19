@@ -1,0 +1,35 @@
+--- a/hermes_cli/models.py
++++ b/hermes_cli/models.py
+@@ -2203,10 +2203,10 @@
+ # everything else falls through to /v1/chat/completions.
+ _OPENCODE_API_MODE_PREFIXES: dict[str, tuple[tuple[tuple[str, ...], str], ...]] = {
+     "opencode-go": (
+-        (("gpt-", "grok-", "muse-spark"), "codex_responses"),
++        (("gpt-", "grok-", "muse-spark", "muse-ember", "muse-wonder"), "codex_responses"),
+         (("claude-", "minimax-", "qwen", "union-alpha"), "anthropic_messages")),
+     "opencode-zen": (
+-        (("claude-", "union-alpha"), "anthropic_messages"), (("gpt-", "grok-", "muse-spark"), "codex_responses"),
++        (("claude-", "union-alpha"), "anthropic_messages"), (("gpt-", "grok-", "muse-spark", "muse-ember", "muse-wonder"), "codex_responses"),
+         (("qwen",), "anthropic_messages"))}
+ 
+ 
+--- a/agent/model_metadata.py
++++ b/agent/model_metadata.py
+@@ -328,7 +328,7 @@
+     # Meta; Muse Spark family (1.1/1.2/1.3, -contributor(-free), meta/ prefixed) is 1M per OpenRouter,
+     # models.dev and api.commandcode.ai /models — keep the "muse-spark" prefix (bare "muse" would match
+     # muse-image/muse-voice). Thinking Machines inkling (covers inkling-small and :free/:batch variants)
+-    "llama": 131072, "muse-spark-1.3": 1_048_576, "muse-spark": 1_048_576, "inkling": 1_048_576,
++    "llama": 131072, "muse-spark-1.3": 1_048_576, "muse-spark": 1_048_576, "muse-ember": 1_048_576, "muse-wonder": 1_048_576, "inkling": 1_048_576,
+     # Qwen — https://help.aliyun.com/zh/model-studio/developer-reference/ (3.8-max/flash
+     # 1M verified on OpenRouter & Nous portal 2026-08; qwen3-max = 256K Coding Plan snapshot)
+     "qwen3.8-max": 1_000_000, "qwen3.8-flash": 1_000_000, "qwen3.6-plus": 1048576, "qwen3.7-plus": 1048576,
+@@ -1481,7 +1481,7 @@
+ # shorter matching key and the 256K fallback — the threshold is inferred from them.
+ _PRE_CATALOG_STALE_KEYS = frozenset({
+     "minimax-m3",  # 1M; "minimax" catch-all persisted 204,800
+-    "muse-spark-1.3", "muse-spark",  # 1M; pre-entry builds fell through to the 256K fallback
++    "muse-spark-1.3", "muse-spark", "muse-ember", "muse-wonder",  # 1M; pre-entry builds fell through to the 256K fallback
+     "grok-4.3", "grok-4.6", "grok-4.7",  # 1M / 500K / 500K; "grok-4" catch-all persisted 256,000
+     "grok-4-fast", "grok-4.20", "claude-haiku-5", "gpt-5.6",  # 2M / 1M: 256K fallback; 1M / 1.05M: "claude" / "gpt-5" catch-alls
+     "qwen3.6-plus",  # 1M; "qwen" catch-all persisted 131,072
