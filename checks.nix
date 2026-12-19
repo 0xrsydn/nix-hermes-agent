@@ -270,17 +270,28 @@ in
           };
         }
       ];
+      withAutoApplyEnabled = evalNixos [
+        {
+          services.hermes-agent = {
+            enable = true;
+            plugins.hermes-mobile-app-connector.enable = true;
+            settings.plugins.auto_apply = true;
+          };
+        }
+      ];
       failedAssertions = cfg: map (a: a.message) (builtins.filter (a: !a.assertion) cfg.assertions);
     in
     assert customPlugin.pname == "store-provider";
     assert customPlugin.hermesPluginName == "store-provider";
     assert failedAssertions withMobileAlias == [ ];
+    assert withMobileAlias.services.hermes-agent.settings.plugins.auto_apply == false;
     assert builtins.elem "hermes-mobile-app-connector"
       withMobileAlias.services.hermes-agent.settings.plugins.enabled;
     assert
       withMobileAlias.services.hermes-agent.settings.model.default == "anthropic/claude-sonnet-4.6";
     assert builtins.elem mobilePlugin withMobileAlias.services.hermes-agent.extraPlugins;
     assert failedAssertions withComposedPlugins == [ ];
+    assert withComposedPlugins.services.hermes-agent.settings.plugins.auto_apply == false;
     assert builtins.elem mobilePlugin withComposedPlugins.services.hermes-agent.extraPlugins;
     assert builtins.elem customPlugin withComposedPlugins.services.hermes-agent.extraPlugins;
     assert builtins.elem "hermes-mobile-app-connector"
@@ -290,6 +301,10 @@ in
     assert builtins.elem "chronos" withComposedPlugins.services.hermes-agent.settings.plugins.enabled;
     assert builtins.length withComposedPlugins.services.hermes-agent.extraPythonPackages == 1;
     assert failedAssertions withMissingInOverride != [ ];
+    assert failedAssertions withAutoApplyEnabled == [ ];
+    assert withAutoApplyEnabled.services.hermes-agent.settings.plugins.auto_apply == true;
+    assert builtins.elem "hermes-mobile-app-connector"
+      withAutoApplyEnabled.services.hermes-agent.settings.plugins.enabled;
     check "nixos-module" ''
       echo "nixos module assertions verified"
     '';

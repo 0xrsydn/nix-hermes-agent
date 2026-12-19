@@ -114,9 +114,14 @@ in
 
   config = lib.mkMerge [
     {
-      services.hermes-agent.package = lib.mkDefault (mkHermesAgent {
-        inherit pkgs;
-      });
+      services.hermes-agent = {
+        package = lib.mkDefault (mkHermesAgent {
+          inherit pkgs;
+        });
+        settings = lib.mkBefore {
+          plugins.auto_apply = false;
+        };
+      };
     }
     (lib.mkIf cfg.mobilePlugin.enable {
       services.hermes-agent.plugins.hermes-mobile-app-connector = {
