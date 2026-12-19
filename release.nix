@@ -1,4 +1,4 @@
 {
-  version = "1.0.6";
-  rev = "bfc3c81caa2837c53baa6930c3c9a458b1c0acc0";
+  version = "1.0.7";
+  rev = "364f6582025d4c9c85690e1030924699f175b02d";
 }
