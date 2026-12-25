@@ -2,9 +2,9 @@
   description = "Lean Nix package and NixOS module for Hermes Agent, built on upstream's own packaging";
 
   inputs = {
-    hermes-agent.url = "github:NousResearch/hermes-agent/v1.0.7";
+    hermes-agent.url = "github:NousResearch/hermes-agent/v1.1.1";
     hermes-official-plugins = {
-      url = "github:NousResearch/hermes-official-plugins/b9edfe2e231aa896917703dc7c968cf51a7ac322";
+      url = "github:NousResearch/hermes-official-plugins/104633dfa7e0f3a8e9fe20462ddc7dd3f16c0060";
       flake = false;
     };
     nixpkgs.follows = "hermes-agent/nixpkgs";
