@@ -31,16 +31,16 @@
         "uv2nix": "uv2nix"
       },
       "locked": {
-        "lastModified": 1797570519,
-        "narHash": "sha256-xIsPgLsek3ENd3+cc/o81KDv131vQP8DZAQv9eHuoTA=",
+        "lastModified": 1798825509,
+        "narHash": "sha256-hM1sZBOrO1l9xwMAR4Ewue61laj9jnQzOyewhsWeouA=",
         "owner": "NousResearch",
         "repo": "hermes-agent",
-        "rev": "364f6582025d4c9c85690e1030924699f175b02d",
+        "rev": "2973acab88a1580343b65a9811748f0c3e14840f",
         "type": "github"
       },
       "original": {
         "owner": "NousResearch",
-        "ref": "v1.0.7",
+        "ref": "v1.1.3",
         "repo": "hermes-agent",
         "type": "github"
       }
@@ -48,17 +48,17 @@
     "hermes-official-plugins": {
       "flake": false,
       "locked": {
-        "lastModified": 1797128680,
-        "narHash": "sha256-ZLeG7vCARJj4WED2fgToGDdSEQ38zdMjXG7BaJ1vnAg=",
+        "lastModified": 1798502672,
+        "narHash": "sha256-GOc93LLsLY10JZzMbkSzPaQfdnVJNjcVnP7SXgFlNwM=",
         "owner": "NousResearch",
         "repo": "hermes-official-plugins",
-        "rev": "b9edfe2e231aa896917703dc7c968cf51a7ac322",
+        "rev": "94a700a16def7531a5f92044072a291b80978129",
         "type": "github"
       },
       "original": {
         "owner": "NousResearch",
         "repo": "hermes-official-plugins",
-        "rev": "b9edfe2e231aa896917703dc7c968cf51a7ac322",
+        "rev": "94a700a16def7531a5f92044072a291b80978129",
         "type": "github"
       }
     },
